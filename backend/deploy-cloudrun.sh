@@ -5,7 +5,7 @@ set -euo pipefail
 
 PROJECT="${PROJECT:-jityai-507114}"
 REGION="${REGION:-asia-south1}"
-SERVICE="${SERVICE:-lexora-backend}"
+SERVICE="${SERVICE:-amicus-backend}"
 SA="${SERVICE}@${PROJECT}.iam.gserviceaccount.com"
 SUPABASE_URL="${SUPABASE_URL:-https://kpilkcpfjklxwcbcicpc.supabase.co}"
 
@@ -17,7 +17,7 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 
 echo "▶ Service account (runtime identity — this is what ADC uses on Cloud Run)"
 gcloud iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 || \
-  gcloud iam service-accounts create "$SERVICE" --display-name "Lexora backend" --project "$PROJECT"
+  gcloud iam service-accounts create "$SERVICE" --display-name "Amicus One backend" --project "$PROJECT"
 gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role roles/aiplatform.user \
   --condition=None --quiet >/dev/null
 

@@ -188,7 +188,7 @@ export default function Clients() {
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(11);
         pdf.setTextColor(255, 255, 255);
-        pdf.text('LEXORA — AI GENERATED DOCUMENT', marginLeft, 12);
+        pdf.text('AMICUS ONE — AI GENERATED DOCUMENT', marginLeft, 12);
         pdf.setTextColor(0, 0, 0);
       };
 

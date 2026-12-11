@@ -83,7 +83,7 @@ export default function FirmDocuments() {
         jsPDFDoc.setFont('helvetica', 'bold');
         jsPDFDoc.setFontSize(11);
         jsPDFDoc.setTextColor(255, 255, 255);
-        jsPDFDoc.text('LEXORA — AI GENERATED DOCUMENT', marginLeft, 12);
+        jsPDFDoc.text('AMICUS ONE — AI GENERATED DOCUMENT', marginLeft, 12);
         jsPDFDoc.setTextColor(0, 0, 0);
       };
 

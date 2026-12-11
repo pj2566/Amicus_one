@@ -149,7 +149,7 @@ export default function Translate() {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(11);
         doc.setTextColor(255, 255, 255);
-        doc.text('LEXORA — TRANSLATED DOCUMENT', marginLeft, 12);
+        doc.text('AMICUS ONE — TRANSLATED DOCUMENT', marginLeft, 12);
         doc.setTextColor(0, 0, 0);
       };
 

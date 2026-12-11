@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { supabase } from './supabase';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'https://lexora-backend-ztrkilmp5q-el.a.run.app/api';
+const API_BASE = process.env.REACT_APP_API_URL || 'https://amicus-backend-ztrkilmp5q-el.a.run.app/api';
 
 const getToken = async () => {
   const { data } = await supabase.auth.getSession();

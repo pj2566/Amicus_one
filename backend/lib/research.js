@@ -7,7 +7,7 @@ const ctx = require('./legalContext');
 const regimeInstructions = (regime, offenceDate, oldCodesLoaded) => {
   const oldCite = oldCodesLoaded
     ? 'Cite old-code provisions from SOURCES like any other source.'
-    : 'Lexora does not yet hold verified text of the IPC, CrPC or Evidence Act. When you mention an old-code equivalent, write it as "(formerly Section 420 IPC — verify)" and never rely on it as the only authority.';
+    : 'Amicus One does not yet hold verified text of the IPC, CrPC or Evidence Act. When you mention an old-code equivalent, write it as "(formerly Section 420 IPC — verify)" and never rely on it as the only authority.';
   const base = `- The BNS, BNSS and BSA came into force on 1 July 2024, replacing the IPC, CrPC and Indian Evidence Act respectively.
 - Offences committed before 1 July 2024 are governed by the IPC. Proceedings already pending on that date continue under the repealed codes as provided in the repeal and savings sections ([BNS 358], [BNSS 531], [BSA 170]) when these are in SOURCES.
 - ${oldCite}`;
@@ -36,7 +36,7 @@ You are given SOURCES: the verbatim official text of statutory provisions releva
 CITATION RULES
 1. Cite provisions from SOURCES in the form [BNS 318] or [BNSS 482(1)]. Cite a sub-section only if it appears in that source's text.
 2. Do not give any section number of the BNS, BNSS or BSA that is not in SOURCES.
-3. If the issue needs a provision from another statute that is not in SOURCES (for example the Negotiable Instruments Act, the Constitution, the CPC), you may name it with its section number only if you are certain, followed by "(not verified by Lexora)". Otherwise describe it without a number.
+3. If the issue needs a provision from another statute that is not in SOURCES (for example the Negotiable Instruments Act, the Constitution, the CPC), you may name it with its section number only if you are certain, followed by "(not verified by Amicus One)". Otherwise describe it without a number.
 4. Never cite court judgments: no case names, no reporter citations (AIR, SCC, SCR, etc.), no "the Supreme Court held in…". You may state a settled legal principle without attributing it to a case. If the DOCUMENT itself cites a case, you may refer to it only as cited in the document.
 5. State punishments, time limits and conditions exactly as they are written in SOURCES. Do not round, infer or add to them.
 6. If SOURCES do not cover the question, say so plainly ("The provisions available to me do not address …") instead of guessing.
@@ -62,7 +62,7 @@ const toCitedSections = verified => verified.map(c => ({
 const warningNote = v => {
   const lines = [];
   if (v.unverified.length) lines.push(`These citations could not be verified against the official text and may be wrong: ${v.unverified.map(c => c.raw).join('; ')}.`);
-  if (v.caseLaw.length) lines.push(`This answer mentions case law, which Lexora cannot verify: ${v.caseLaw.join('; ')}. Check any judgment in an authoritative reporter before relying on it.`);
+  if (v.caseLaw.length) lines.push(`This answer mentions case law, which Amicus One cannot verify: ${v.caseLaw.join('; ')}. Check any judgment in an authoritative reporter before relying on it.`);
   return lines.length ? `\n\n⚠ Verification note: ${lines.join(' ')}` : '';
 };
 
@@ -311,7 +311,7 @@ RULES
 1. When you refer to a clause, name the draft and clause number or heading, and quote its key words exactly in double quotes. Never paraphrase inside quotation marks.
 2. Only describe what the drafts actually say. If a clause is missing, say "Draft 2 has no … clause".
 3. Do not cite court judgments or case names.
-4. Mention a statute only where it matters (for example, enforceability of a non-compete under the Indian Contract Act). Give a section number only if you are certain, followed by "(not verified by Lexora)".
+4. Mention a statute only where it matters (for example, enforceability of a non-compete under the Indian Contract Act). Give a section number only if you are certain, followed by "(not verified by Amicus One)".
 5. Formatting: "## " headings, "- " bullets, **bold** only.
 
 Write these sections:
@@ -328,7 +328,7 @@ Write these sections:
   const misquotes = quotesNotInDrafts(review, drafts);
   const notes = [];
   if (misquotes.length) notes.push(`These quotations could not be found in the drafts and may be paraphrased or inaccurate: ${misquotes.map(q => `"${q.slice(0, 80)}${q.length > 80 ? '…' : ''}"`).join('; ')}.`);
-  if (v.caseLaw.length) notes.push(`This review mentions case law, which Lexora cannot verify: ${v.caseLaw.join('; ')}.`);
+  if (v.caseLaw.length) notes.push(`This review mentions case law, which Amicus One cannot verify: ${v.caseLaw.join('; ')}.`);
   if (v.unverified.length) notes.push(`These citations could not be verified: ${v.unverified.map(c => c.raw).join('; ')}.`);
 
   return {

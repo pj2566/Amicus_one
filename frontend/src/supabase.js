@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 // Auth goes through our backend (/sb/auth/v1), not *.supabase.co directly: some Indian ISPs
 // block supabase.co, which made login fail with "Failed to fetch".
-const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || 'https://lexora-backend-ztrkilmp5q-el.a.run.app/sb';
+const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || 'https://amicus-backend-ztrkilmp5q-el.a.run.app/sb';
 
 export const supabase = createClient(
   SUPABASE_URL,
