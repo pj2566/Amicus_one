@@ -12,14 +12,38 @@ app.use(cors({
   origin: '*',
   credentials: true
 }));
-app.use(express.json());
-
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 1000,
   validate: { xForwardedForHeader: false }
 });
 app.use(limiter);
+
+// Supabase Auth pass-through. Some Indian ISPs block *.supabase.co, which makes login
+// fail in the browser with "Failed to fetch"; the frontend talks to /sb/auth/v1 here instead.
+// Registered before express.json() so the raw body is forwarded untouched.
+const PASS_REQUEST_HEADERS = ['apikey', 'authorization', 'content-type', 'accept', 'x-client-info', 'x-supabase-api-version'];
+const DROP_RESPONSE_HEADERS = ['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'access-control-allow-origin', 'access-control-allow-credentials'];
+app.use('/sb/auth/v1', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
+  try {
+    const headers = {};
+    for (const h of PASS_REQUEST_HEADERS) if (req.headers[h]) headers[h] = req.headers[h];
+    const upstream = await fetch(`${process.env.SUPABASE_URL}/auth/v1${req.url}`, {
+      method: req.method,
+      headers,
+      body: ['GET', 'HEAD'].includes(req.method) || !req.body?.length ? undefined : req.body,
+      redirect: 'manual'
+    });
+    res.status(upstream.status);
+    upstream.headers.forEach((value, key) => { if (!DROP_RESPONSE_HEADERS.includes(key)) res.setHeader(key, value); });
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch (err) {
+    console.error('Supabase auth proxy error:', err.message);
+    res.status(502).json({ error: 'Authentication service unreachable' });
+  }
+});
+
+app.use(express.json());
 
 const authRoutes = require('./routes/auth');
 const documentRoutes = require('./routes/documents');

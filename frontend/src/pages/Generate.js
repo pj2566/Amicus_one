@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
+import { CREDITS_ENFORCED } from '../config';
 import { jsPDF } from 'jspdf';
 import { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, HeadingLevel } from 'docx';
 import { saveAs } from 'file-saver';
@@ -162,7 +163,9 @@ export default function Generate() {
       toast.error('Please login again.');
       return;
     }
-    if (userProfile.is_firm_member) {
+    if (!CREDITS_ENFORCED) {
+      // limits are off
+    } else if (userProfile.is_firm_member) {
       if (firmCredits !== null && firmCredits <= 0) {
         toast.error('No firm credits remaining. Contact your firm admin.');
         return;
@@ -229,7 +232,9 @@ export default function Generate() {
       toast.error('Please login again.');
       return;
     }
-    if (userProfile.is_firm_member) {
+    if (!CREDITS_ENFORCED) {
+      // limits are off
+    } else if (userProfile.is_firm_member) {
       if (firmCredits !== null && firmCredits <= 0) {
         toast.error('No firm credits remaining. Contact your firm admin.');
         return;
@@ -630,7 +635,7 @@ export default function Generate() {
 
   const isFirm = !!userProfile?.is_firm_member;
   const creditsLeft = isFirm ? firmCredits : (userProfile?.credits ?? 0);
-  const outOfCredits = isFirm ? (firmCredits !== null && firmCredits <= 0) : (userProfile?.credits ?? 0) <= 0;
+  const outOfCredits = CREDITS_ENFORCED && (isFirm ? (firmCredits !== null && firmCredits <= 0) : (userProfile?.credits ?? 0) <= 0);
   const activeCategory = selectedCategory || categories[0];
   const query = filter.trim().toLowerCase();
   const visibleTypes = query
@@ -741,10 +746,10 @@ export default function Generate() {
             <button type="submit" className="am-btn am-btn-primary am-btn-block" disabled={loading || outOfCredits}>
               {loading
                 ? `Drafting the full instrument… (${lengthInfo ? lengthInfo.time : `~${Math.ceil(customPages * 5)} sec`})`
-                : 'Generate Full Instrument · 1 Credit'}
+                : (CREDITS_ENFORCED ? 'Generate Full Instrument · 1 Credit' : 'Generate Full Instrument')}
             </button>
             <div className="am-credit-note">
-              {outOfCredits ? 'No credits remaining — top up to generate.' : `${creditsLeft ?? '…'} credits available`}
+              {outOfCredits ? 'No credits remaining — top up to generate.' : CREDITS_ENFORCED ? `${creditsLeft ?? '…'} credits available` : 'Unlimited drafting during early access'}
             </div>
           </form>
 
@@ -1011,7 +1016,7 @@ export default function Generate() {
               <button
                 className="btn-primary btn-large"
                 onClick={handleFreeformGenerate}
-                disabled={freeformLoading || !freeformPrompt.trim() || (userProfile?.is_firm_member ? (firmCredits !== null && firmCredits <= 0) : (userProfile?.credits ?? 0) <= 0)}
+                disabled={freeformLoading || !freeformPrompt.trim() || (CREDITS_ENFORCED && (userProfile?.is_firm_member ? (firmCredits !== null && firmCredits <= 0) : (userProfile?.credits ?? 0) <= 0))}
               >
                 {freeformLoading ? (
                   <span>

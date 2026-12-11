@@ -5,6 +5,8 @@ const multer = require('multer');
 const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
 const supabase = require('../config/supabase');
+// Credit limits are off unless CREDITS_ENFORCED=true: nothing is blocked or deducted
+const CREDITS_ENFORCED = process.env.CREDITS_ENFORCED === 'true';
 
 const INDIAN_LANGUAGES = ['Hindi', 'Marathi', 'Bengali', 'Tamil', 'Kannada', 'Telugu', 'Gujarati', 'Malayalam', 'Punjabi', 'Odia', 'Urdu'];
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -146,7 +148,7 @@ router.post('/document', authenticate, upload.single('file'), async (req, res) =
 
     const credits = await getCreditSource(req.user.id);
     if (!credits) return res.status(400).json({ error: 'Profile not found' });
-    if (credits.available <= 0) {
+    if (CREDITS_ENFORCED && credits.available <= 0) {
       return res.status(402).json({ error: credits.firm ? 'No firm credits remaining. Contact your firm admin.' : 'No credits remaining' });
     }
 
@@ -178,7 +180,9 @@ router.post('/document', authenticate, upload.single('file'), async (req, res) =
     const translatedText = translatedChunks.join('\n\n');
 
     // Deduct credit
-    if (credits.firm) {
+    if (!CREDITS_ENFORCED) {
+      // limits are off
+    } else if (credits.firm) {
       await supabase.from('firm_profiles').update({ total_credits: credits.available - 1 }).eq('id', credits.firm.id);
     } else {
       await supabase.from('profiles').update({ credits: credits.available - 1 }).eq('id', req.user.id);

@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../config/supabase');
 const { verifyToken } = require('./auth');
+// Credit limits are off unless CREDITS_ENFORCED=true: nothing is blocked or deducted
+const CREDITS_ENFORCED = process.env.CREDITS_ENFORCED === 'true';
 const llm = require('../lib/llm');
 
 const multer = require('multer');
@@ -106,11 +108,11 @@ router.post('/generate', verifyToken, async (req, res) => {
         .eq('id', profile.firm_id)
         .single();
       firmProfile = fp;
-      if (!firmProfile || firmProfile.total_credits <= 0) {
+      if (CREDITS_ENFORCED && (!firmProfile || firmProfile.total_credits <= 0)) {
         return res.status(402).json({ error: 'INSUFFICIENT_CREDITS' });
       }
     } else {
-      if (profile.credits <= 0) {
+      if (CREDITS_ENFORCED && profile.credits <= 0) {
         return res.status(402).json({ error: 'INSUFFICIENT_CREDITS' });
       }
     }
@@ -488,12 +490,12 @@ Seal: ___________________`, 1500);
 
     // STEP 4: Deduct credit AFTER successful generation
     // Deduct from firm pool or individual credits
-    if (profile.is_firm_member && firmProfile) {
+    if (CREDITS_ENFORCED && profile.is_firm_member && firmProfile) {
       await supabase
         .from('firm_profiles')
         .update({ total_credits: firmProfile.total_credits - 1 })
         .eq('id', firmProfile.id);
-    } else {
+    } else if (CREDITS_ENFORCED) {
       await supabase
         .from('profiles')
         .update({
@@ -716,11 +718,11 @@ router.post('/freeform', verifyToken, upload.array('files', 5), async (req, res)
         .eq('id', profile.firm_id)
         .single();
       firmProfile = fp;
-      if (!firmProfile || firmProfile.total_credits <= 0) {
+      if (CREDITS_ENFORCED && (!firmProfile || firmProfile.total_credits <= 0)) {
         return res.status(402).json({ error: 'INSUFFICIENT_CREDITS' });
       }
     } else {
-      if (profile.credits <= 0) {
+      if (CREDITS_ENFORCED && profile.credits <= 0) {
         return res.status(402).json({ error: 'INSUFFICIENT_CREDITS' });
       }
     }
@@ -994,12 +996,12 @@ Seal: ___________________`, 1500);
     const generatedText = chunks.join('\n\n');
 
     // Deduct from firm pool or individual credits
-    if (profile.is_firm_member && firmProfile) {
+    if (CREDITS_ENFORCED && profile.is_firm_member && firmProfile) {
       await supabase
         .from('firm_profiles')
         .update({ total_credits: firmProfile.total_credits - 1 })
         .eq('id', firmProfile.id);
-    } else {
+    } else if (CREDITS_ENFORCED) {
       await supabase
         .from('profiles')
         .update({

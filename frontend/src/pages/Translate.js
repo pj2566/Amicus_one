@@ -3,6 +3,7 @@ import Icon from '../components/Icon';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
+import { CREDITS_ENFORCED } from '../config';
 import { jsPDF } from 'jspdf';
 import { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle } from 'docx';
 import { saveAs } from 'file-saver';
@@ -63,7 +64,7 @@ export default function Translate() {
   const [direction, setDirection] = useState('to-english'); // or 'from-english'
   const sourceLanguage = direction === 'to-english' ? language : 'English';
   const targetLanguage = direction === 'to-english' ? 'English' : language;
-  const hasCredits = userProfile?.is_firm_member || (userProfile?.credits ?? 0) > 0;
+  const hasCredits = !CREDITS_ENFORCED || userProfile?.is_firm_member || (userProfile?.credits ?? 0) > 0;
   const [, setTranslatedText] = useState('');
   const [editedText, setEditedText] = useState('');
   const [pages, setPages] = useState([]);
