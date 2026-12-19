@@ -43,12 +43,25 @@ const cleanText = (text) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
+// Paragraphs are separated by a blank line; a single line break stays inside its paragraph
+// (address and signature blocks). Screen, PDF and Word all render from these blocks.
+const toBlocks = (text) => text.split(/\n[ \t]*\n+/).map(b => b.trim()).filter(Boolean);
+
+// All-caps Latin only: scripts without capitals (Devanagari etc.) must not count as headings
+const isHeadingBlock = (block) =>
+  !block.includes('\n') && block.length <= 90 && /[A-Z]/.test(block) && block === block.toUpperCase();
+
+// Pages break between paragraphs, never inside one
 const splitIntoPages = (text, wordsPerPage = 400) => {
-  const words = text.split(' ');
   const pages = [];
-  for (let i = 0; i < words.length; i += wordsPerPage) {
-    pages.push(words.slice(i, i + wordsPerPage).join(' '));
+  let current = [], words = 0;
+  for (const block of toBlocks(text)) {
+    const n = block.split(/\s+/).length;
+    if (current.length && words + n > wordsPerPage) { pages.push(current.join('\n\n')); current = []; words = 0; }
+    current.push(block);
+    words += n;
   }
+  if (current.length) pages.push(current.join('\n\n'));
   return pages.length > 0 ? pages : [''];
 };
 
@@ -195,36 +208,20 @@ export default function Translate() {
       doc.line(marginLeft, y, pageWidth - marginRight, y);
       y += 8;
 
-      const paragraphs = editedText.split('\n');
-      paragraphs.forEach((para) => {
-        if (para.trim() === '') { y += 4; return; }
-        const isHeading =
-          (para.trim() === para.trim().toUpperCase() && para.trim().length > 3) ||
-          para.trim().endsWith(':');
-
-        if (isHeading) {
-          y += 4;
-          if (y > pageHeight - marginBottom - 10) addNewPage();
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(11);
-          doc.setTextColor(15, 40, 80);
-          doc.splitTextToSize(para.trim(), maxWidth).forEach(line => {
+      // One paragraph gap between blocks; line breaks inside a block stay tight
+      toBlocks(editedText).forEach((block) => {
+        const heading = isHeadingBlock(block);
+        doc.setFont('helvetica', heading ? 'bold' : 'normal');
+        doc.setFontSize(heading ? 11 : 10);
+        doc.setTextColor(...(heading ? [15, 40, 80] : [30, 30, 30]));
+        block.split('\n').forEach(blockLine => {
+          doc.splitTextToSize(blockLine.trim(), maxWidth).forEach(line => {
             if (y > pageHeight - marginBottom) addNewPage();
             doc.text(line, marginLeft, y);
-            y += 6;
+            y += heading ? 6 : 5.5;
           });
-          y += 2;
-        } else {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(10);
-          doc.setTextColor(30, 30, 30);
-          doc.splitTextToSize(para.trim(), maxWidth).forEach(line => {
-            if (y > pageHeight - marginBottom) addNewPage();
-            doc.text(line, marginLeft, y);
-            y += 5.5;
-          });
-          y += 2;
-        }
+        });
+        y += 4;
       });
 
       // Disclaimer
@@ -251,7 +248,6 @@ export default function Translate() {
   // ── DOCX Download ──────────────────────────────────────
   const downloadDOCX = async () => {
     try {
-      const paragraphs = editedText.split('\n');
       const children = [];
 
       children.push(
@@ -286,38 +282,19 @@ export default function Translate() {
         })
       );
 
-      paragraphs.forEach((para) => {
-        if (para.trim() === '') {
-          children.push(new Paragraph({ spacing: { after: 100 } }));
-          return;
-        }
-        const isHeading =
-          (para.trim() === para.trim().toUpperCase() && para.trim().length > 3) ||
-          para.trim().endsWith(':');
-
-        if (isHeading) {
-          children.push(
-            new Paragraph({
-              spacing: { before: 300, after: 150 },
-              children: [new TextRun({ text: para.trim(), bold: true, color: '0F2850', size: 24 })],
-            })
-          );
-        } else if (para.trim().startsWith('•')) {
-          children.push(
-            new Paragraph({
-              bullet: { level: 0 },
-              spacing: { after: 120 },
-              children: [new TextRun({ text: para.trim().replace(/^•\s*/, ''), size: 22 })],
-            })
-          );
-        } else {
-          children.push(
-            new Paragraph({
-              spacing: { after: 160 },
-              children: [new TextRun({ text: para.trim(), size: 22 })],
-            })
-          );
-        }
+      // One Word paragraph per source paragraph; line breaks inside it become soft breaks
+      toBlocks(editedText).forEach((block) => {
+        const heading = isHeadingBlock(block);
+        children.push(
+          new Paragraph({
+            spacing: { after: 200 },
+            children: block.split('\n').map((line, i) => new TextRun({
+              text: line.trim(),
+              break: i > 0 ? 1 : 0,
+              ...(heading ? { bold: true, color: '0F2850', size: 24 } : { size: 22 }),
+            })),
+          })
+        );
       });
 
       children.push(
@@ -560,9 +537,9 @@ export default function Translate() {
                     <span>Page {currentPage} of {pages.length} — {sourceLanguage} → {targetLanguage}</span>
                   </div>
                   <div className="page-content">
-                    {(pages[currentPage - 1] || '').split('\n').map((line, i) => (
-                      <p key={i} className={line.trim() === '' ? 'page-empty-line' : 'page-line'}>
-                        {line || '\u00A0'}
+                    {toBlocks(pages[currentPage - 1] || '').map((block, i) => (
+                      <p key={i} className="page-line" style={{ whiteSpace: 'pre-line', margin: '0 0 14px', fontWeight: isHeadingBlock(block) ? 600 : 400 }}>
+                        {block}
                       </p>
                     ))}
                   </div>

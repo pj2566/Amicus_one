@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const llm = require('../lib/llm');
+const { toParagraphs, pdfParagraphs, translateParagraphs } = require('../lib/translation');
 const multer = require('multer');
 const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
@@ -45,72 +46,31 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-// ── Helper: extract text from file ────────────────────────
+// ── Helper: extract paragraphs from file ──────────────────
 // Scanned PDFs (no text layer) and photos are transcribed by Gemini, which reads Indian scripts.
-const extractText = async (file) => {
+// Text-layer PDFs are split by layout so wrapped lines and page breaks don't become paragraphs.
+const extractParagraphs = async (file) => {
   const mime = file.mimetype;
   if (mime === 'application/pdf') {
     const data = await pdfParse(file.buffer);
     const textPerPage = (data.text || '').replace(/\s+/g, '').length / Math.max(data.numpages || 1, 1);
-    if (textPerPage >= 100) return { text: data.text, scanned: false };
-    return { text: await llm.transcribe(file.buffer, mime), scanned: true };
+    if (textPerPage >= 100) {
+      const byLayout = await pdfParagraphs(file.buffer).catch(() => null);
+      return { paragraphs: byLayout || toParagraphs(data.text, 'pdf'), scanned: false };
+    }
+    return { paragraphs: toParagraphs(await llm.transcribe(file.buffer, mime), 'text'), scanned: true };
   } else if (IMAGE_TYPES.includes(mime)) {
-    return { text: await llm.transcribe(file.buffer, mime), scanned: true };
+    return { paragraphs: toParagraphs(await llm.transcribe(file.buffer, mime), 'text'), scanned: true };
   } else if (
     mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
     mime === 'application/msword'
   ) {
     const result = await mammoth.extractRawText({ buffer: file.buffer });
-    return { text: result.value, scanned: false };
+    return { paragraphs: toParagraphs(result.value, 'text'), scanned: false };
   } else if (mime === 'text/plain') {
-    return { text: file.buffer.toString('utf-8'), scanned: false };
+    return { paragraphs: toParagraphs(file.buffer.toString('utf-8'), 'text'), scanned: false };
   }
   throw new Error('Unsupported file type');
-};
-
-// ── Helper: split text into chunks ────────────────────────
-const splitIntoChunks = (text, chunkSize = 1500) => {
-  const paragraphs = text.split('\n');
-  const chunks = [];
-  let current = '';
-  for (const para of paragraphs) {
-    if ((current + para).length > chunkSize && current.length > 0) {
-      chunks.push(current.trim());
-      current = para + '\n';
-    } else {
-      current += para + '\n';
-    }
-  }
-  if (current.trim()) chunks.push(current.trim());
-  return chunks;
-};
-
-// ── Helper: translate a single chunk ──────────────────────
-const translateChunk = async (chunk, sourceLanguage, targetLanguage, previousContext = '') => {
-  const intoIndian = targetLanguage !== 'English';
-  const system = `You are a professional legal translator for Indian courts and law firms, translating ${sourceLanguage} to ${targetLanguage}.
-
-RULES
-1. Translate everything completely and faithfully. Do not summarise, explain, add or omit anything.
-2. Keep the structure exactly: headings, paragraph breaks, numbering of clauses and sub-clauses.
-3. Do not translate personal names, place names, company names or addresses; transliterate them into the target script only if the source is in a different script.
-4. Keep numbers, dates, amounts, section and case references as they are (e.g. "Section 318(4) BNS", "Rs. 5,00,000").
-5. ${intoIndian
-    ? `Use the formal legal vocabulary of ${targetLanguage} used in Indian courts and government gazettes. Where a legal term has no settled ${targetLanguage} equivalent, write the ${targetLanguage} rendering followed by the English term in brackets the first time it appears.`
-    : 'Use standard Indian legal English (e.g. "plaintiff", "respondent", "cognizable", "anticipatory bail").'}
-6. Output only the translation.`;
-
-  const user = `${previousContext ? `END OF THE PREVIOUS TRANSLATED PART (for continuity only, do not repeat it):\n${previousContext}\n\n` : ''}TEXT TO TRANSLATE:\n${chunk}`;
-
-  const response = await llm.chat({
-    system,
-    messages: [{ role: 'user', content: user }],
-    // Indian scripts use several tokens per word, so leave generous room
-    maxTokens: 8000,
-    temperature: 0.1,
-  });
-
-  return response.trim();
 };
 
 // ── Credits: firm members draw from the firm pool, everyone else from their own balance ──
@@ -152,32 +112,23 @@ router.post('/document', authenticate, upload.single('file'), async (req, res) =
       return res.status(402).json({ error: credits.firm ? 'No firm credits remaining. Contact your firm admin.' : 'No credits remaining' });
     }
 
-    // Extract text
-    let originalText, scanned;
+    // Extract paragraphs
+    let paragraphs, scanned;
     try {
-      ({ text: originalText, scanned } = await extractText(file));
+      ({ paragraphs, scanned } = await extractParagraphs(file));
     } catch (err) {
       return res.status(400).json({ error: 'Could not read file: ' + err.message });
     }
 
+    const originalText = paragraphs.join('\n\n');
     if (!originalText || originalText.trim().length < 10) {
       return res.status(400).json({ error: 'File appears to be empty or unreadable' });
     }
 
-    // Split into chunks
-    const chunks = splitIntoChunks(originalText, 6000);
-    const translatedChunks = [];
-    let previousContext = '';
-
-    // Translate each chunk with context
-    for (let i = 0; i < chunks.length; i++) {
-      const translated = await translateChunk(chunks[i], sourceLanguage, targetLanguage, previousContext);
-      translatedChunks.push(translated);
-      // Pass last 300 chars as context for next chunk
-      previousContext = translated.slice(-300);
-    }
-
-    const translatedText = translatedChunks.join('\n\n');
+    // Translate paragraph-for-paragraph so the output keeps the source's paragraph structure
+    const translation = await translateParagraphs(paragraphs, sourceLanguage, targetLanguage);
+    const translatedText = translation.paragraphs.join('\n\n');
+    if (translation.untranslated) console.warn(`Translation left ${translation.untranslated} paragraph(s) untranslated`);
 
     // Deduct credit
     if (!CREDITS_ENFORCED) {
@@ -215,7 +166,9 @@ router.post('/document', authenticate, upload.single('file'), async (req, res) =
       sourceLanguage,
       targetLanguage,
       scanned,
-      chunksProcessed: chunks.length,
+      chunksProcessed: translation.batches,
+      paragraphs: paragraphs.length,
+      untranslatedParagraphs: translation.untranslated,
       creditsRemaining: credits.available - 1,
     });
 
